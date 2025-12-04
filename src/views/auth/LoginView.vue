@@ -44,13 +44,18 @@ async function onSubmit() {
     // Save role in localStorage
     localStorage.setItem('userRole', user.value.role)
 
-    // Redirect based on role
-    if (user.value.role === 'Admin') {
+    // Redirect based on role (case-insensitive)
+    const role = (user.value.role || '').toLowerCase()
+
+    if (role === 'admin') {
       console.log('➡️ Redirecting to /admin-dashboard')
       router.push('/admin-dashboard')
-    } else {
+    } else if (role === 'student') {
       console.log('➡️ Redirecting to /student-dashboard')
       router.push('/student-dashboard')
+    } else {
+      console.warn('⚠️ Unknown role, redirecting to login')
+      router.push('/')
     }
   } catch (err) {
     console.error('❌ Login error:', err)

@@ -1,65 +1,55 @@
-import { createRouter, createWebHashHistory } from "vue-router";
-import LoginView from "@/views/auth/LoginView.vue";
-import RegisterView from "@/views/auth/RegisterView.vue";
-import { useAuth } from "@/composables/useAuth";
+import { createRouter, createWebHistory } from 'vue-router'
 
-// Import your components
-import AdminDashboardView from "@/views/dashboard/AdminDashboardView.vue";
-import StudentDashboardView from "@/views/dashboard/StudentDashboardView.vue";
+// Auth views
+import LoginView from '@/views/auth/LoginView.vue'
+import RegisterView from '@/views/auth/RegisterView.vue'
+
+// Dashboard views
+import AdminDashboardView from '@/views/dashboard/AdminDashboardView.vue'
+import StudentDashboardView from '@/views/dashboard/StudentDashboardView.vue'
 
 const routes = [
-  { path: "/", name: "home", component: LoginView },
-  { path: "/register", name: "register", component: RegisterView },
+  { path: '/', name: 'Login', component: LoginView },
+  { path: '/register', name: 'Register', component: RegisterView },
 
   {
-    path: "/admin-dashboard",
-    name: "admin-dashboard",
+    path: '/admin-dashboard',
+    name: 'AdminDashboard',
     component: AdminDashboardView,
-    meta: { requiresAuth: true, role: "Admin" },
+    meta: { requiresAuth: true, role: 'admin' },
   },
 
   {
-    path: "/student-dashboard",
-    name: "student-dashboard",
+    path: '/student-dashboard',
+    name: 'StudentDashboard',
     component: StudentDashboardView,
-    meta: { requiresAuth: true, role: "Student" },
+    meta: { requiresAuth: true, role: 'student' },
   },
-];
+]
 
 const router = createRouter({
-  history: createWebHashHistory(),
+  history: createWebHistory(),
   routes,
-});
+})
 
-// ===========================================
-// 🔥 ROLE-BASED AUTH NAVIGATION GUARD (WORKING)
-// ===========================================
-const { user, getMe } = useAuth();
+// ==============================
+// Role-Based & Auth Navigation Guard
+// ==============================
+router.beforeEach((to, from, next) => {
+  const token = localStorage.getItem('token')
+  const userRole = (localStorage.getItem('userRole') || '').toLowerCase()
 
-router.beforeEach(async (to, from, next) => {
-  // If we have a token but no user loaded → fetch user
-  if (!user.value && localStorage.getItem("token")) {
-    try {
-      await getMe();
-    } catch (err) {
-      localStorage.removeItem("token");
-      return next("/");
-    }
+  // Route requires auth but no token → redirect to login
+  if (to.meta.requiresAuth && !token) {
+    return next('/')
   }
 
-  const isLoggedIn = !!localStorage.getItem("token");
-
-  // Route requires authentication
-  if (to.meta.requiresAuth && !isLoggedIn) {
-    return next("/");
+  // Route requires specific role but user's role doesn't match → redirect to login
+  if (to.meta.role && to.meta.role.toLowerCase() !== userRole) {
+    return next('/')
   }
 
-  // Role check
-  if (to.meta.role && user.value?.role !== to.meta.role) {
-    return next("/"); // redirect to login or forbidden page
-  }
+  next()
+})
 
-  next();
-});
-
-export default router;
+export default router

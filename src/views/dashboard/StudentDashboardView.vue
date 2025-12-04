@@ -1,7 +1,12 @@
 <template>
   <v-app>
     <!-- Navigation Drawer -->
-    <v-navigation-drawer app v-model="drawer" class="bg-blue-grey-darken-4" dark>
+    <v-navigation-drawer
+      app
+      v-model="drawer"
+      class="bg-blue-grey-darken-4"
+      dark
+    >
       <v-list nav dense>
         <v-list-item>
           <v-list-item-title class="text-h6 text-white">Menu</v-list-item-title>
@@ -36,7 +41,7 @@
     <!-- App Bar -->
     <v-app-bar app color="#4B5320" dark>
       <v-app-bar-nav-icon @click.stop="drawer = !drawer" />
-      <v-toolbar-title>Time Tracking Dashboard</v-toolbar-title>
+      <v-toolbar-title>Student Dashboard</v-toolbar-title>
     </v-app-bar>
 
     <!-- Main Content -->
@@ -54,9 +59,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import RequestFeatures from '@/views/dashboard/RequestFeatures.vue'
-import { supabase } from '@/lib/supabase'
 
-// State
+// Drawer & navigation state
 const drawer = ref(false)
 const selectedMenu = ref('request')
 
@@ -64,9 +68,7 @@ const componentsMap = {
   request: RequestFeatures,
 }
 
-const currentComponent = computed(
-  () => componentsMap[selectedMenu.value] || RequestFeatures
-)
+const currentComponent = computed(() => componentsMap[selectedMenu.value])
 
 const router = useRouter()
 
@@ -74,23 +76,18 @@ function selectMenu(menu) {
   selectedMenu.value = menu
 }
 
-async function logout() {
-  await supabase.auth.signOut()
+function logout() {
   localStorage.removeItem('userRole')
   router.push('/')
 }
 
-// Auth + Role Protection
-onMounted(async () => {
-  const { data } = await supabase.auth.getSession()
+// ---------------------------
+// AUTH + ROLE PROTECTION
+// ---------------------------
+onMounted(() => {
+  const role = (localStorage.getItem('userRole') || '').toLowerCase()
 
-  if (!data.session) {
-    router.push('/')
-    return
-  }
-
-  const userRole = localStorage.getItem('userRole') || ''
-  if (userRole.toLowerCase() !== 'student') {
+  if (role !== 'student') {
     router.push('/')
   }
 })

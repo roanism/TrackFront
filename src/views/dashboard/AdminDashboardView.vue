@@ -1,7 +1,7 @@
 <template>
   <v-app>
     <!-- Navigation Drawer -->
-    <v-navigation-drawer app v-model="drawer" class="bg-blue-grey-darken-4" dark>
+    <v-navigation-drawer app v-model="drawer" color="primary" dark>
       <v-list nav dense>
         <v-list-item>
           <v-list-item-title class="text-h6 text-white">Menu</v-list-item-title>
@@ -9,16 +9,24 @@
 
         <v-divider class="my-2" />
 
-        <v-list-item link @click="selectMenu('attendance')" :active="selectedMenu === 'attendance'">
+        <v-list-item
+          link
+          @click="selectMenu('attendance')"
+          :active="selectedMenu === 'attendance'"
+        >
           <v-list-item-icon>
             <v-icon>mdi-calendar-check</v-icon>
           </v-list-item-icon>
           <v-list-item-title>Attendance Monitoring</v-list-item-title>
         </v-list-item>
 
-        <v-list-item link @click="selectMenu('request')" :active="selectedMenu === 'request'">
+        <v-list-item
+          link
+          @click="selectMenu('request')"
+          :active="selectedMenu === 'request'"
+        >
           <v-list-item-icon>
-            <v-icon>mdi-bell</v-icon> <!-- changed icon to bell -->
+            <v-icon>mdi-bell</v-icon>
           </v-list-item-icon>
           <v-list-item-title>Notification for Request</v-list-item-title>
         </v-list-item>
@@ -37,7 +45,7 @@
     </v-navigation-drawer>
 
     <!-- App Bar -->
-    <v-app-bar app color="#4B5320" dark>
+    <v-app-bar app color="primary" dark>
       <v-app-bar-nav-icon @click.stop="drawer = !drawer" />
       <v-toolbar-title>Admin Dashboard - Time Tracking</v-toolbar-title>
     </v-app-bar>
@@ -51,49 +59,33 @@
       </v-container>
     </v-main>
 
-    <!-- Snackbar Notification -->
+    <!-- Snackbar -->
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="3000" location="bottom right">
       {{ snackbar.message }}
     </v-snackbar>
   </v-app>
-
-  <!-- Requests Display -->
-  <div v-if="selectedMenu === 'request'">
-    <v-alert v-if="requests.length === 0" type="info">No requests yet.</v-alert>
-    <v-list v-else>
-      <v-list-item v-for="req in requests" :key="req.id">
-        <v-list-item-title>{{ req.firstname }} {{ req.lastname }}</v-list-item-title>
-        <v-list-item-subtitle>{{ req.request_reason }}</v-list-item-subtitle>
-      </v-list-item>
-    </v-list>
-  </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { supabase } from '@/lib/supabase'
 import AttendanceMonitoring from '@/views/dashboard/AttendanceMonitoring.vue'
 import NotificationForRequest from '@/views/dashboard/NotificationForRequest.vue'
+import { supabase } from '@/lib/supabase'
 
-// States
 const drawer = ref(false)
 const selectedMenu = ref('attendance')
-const requests = ref([])
 const snackbar = ref({ show: false, message: '', color: 'info' })
+const requests = ref([])
 
-// Router
-const router = useRouter()
-
-// Components Map
 const componentsMap = {
   attendance: AttendanceMonitoring,
   request: NotificationForRequest,
 }
+const currentComponent = computed(() => componentsMap[selectedMenu.value])
 
-const currentComponent = computed(() => componentsMap[selectedMenu.value] || AttendanceMonitoring)
+const router = useRouter()
 
-// Methods
 function selectMenu(menu) {
   selectedMenu.value = menu
 }
@@ -108,24 +100,24 @@ function showSnackbar(msg) {
   snackbar.value = { show: true, message: msg, color: 'info' }
 }
 
-// Realtime Listener
 let requestListener = null
 
 onMounted(async () => {
-  // Auth Protection
+  // Auth protection
   const { data: sessionData } = await supabase.auth.getSession()
   if (!sessionData.session) return router.push('/')
-  if (localStorage.getItem('userRole') !== 'Admin') return router.push('/')
 
-  // Initial Request Fetch
+  const role = (localStorage.getItem('userRole') || '').toLowerCase()
+  if (role !== 'admin') return router.push('/')
+
+  // Fetch initial requests
   const { data: initial, error } = await supabase.from('requests').select('*')
   if (!error) requests.value = initial
 
-  // Realtime Listener for New Requests
+  // Subscribe to real-time changes
   requestListener = supabase
     .channel('public:requests')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'requests' }, (payload) => {
-      console.log('New request:', payload.new)
       requests.value.unshift(payload.new)
       showSnackbar('📥 New request received!')
     })
@@ -133,17 +125,17 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  if (requestListener) {
-    supabase.removeChannel(requestListener)
-  }
+  if (requestListener) supabase.removeChannel(requestListener)
 })
 </script>
 
 <style scoped>
-.fade-enter-active, .fade-leave-active {
+.fade-enter-active,
+.fade-leave-active {
   transition: opacity 0.5s ease;
 }
-.fade-enter-from, .fade-leave-to {
+.fade-enter-from,
+.fade-leave-to {
   opacity: 0;
 }
 </style>
