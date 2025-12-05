@@ -4,6 +4,7 @@
 
     <v-card elevation="4" class="pa-6">
       <v-form ref="form" @submit.prevent="submitRequest">
+        <!-- Title -->
         <v-text-field
           v-model="requestTitle"
           label="Request Title"
@@ -13,6 +14,7 @@
           class="mb-4"
         />
 
+        <!-- Details -->
         <v-textarea
           v-model="requestDetails"
           label="Details"
@@ -30,7 +32,7 @@
               color="primary"
               :min="minDate"
               show-adjacent-months
-              @input="onDateSelect"
+              @update:model-value="onDateSelect"
             />
           </v-col>
 
@@ -48,7 +50,7 @@
             <v-alert
               v-if="selectedDate"
               type="info"
-              border="left"
+              border="start"
               colored-border
               elevation="2"
             >
@@ -63,11 +65,12 @@
             color="#4B5320"
             dark
             type="submit"
-            :loading="loading"
-            :disabled="loading"
+            :loading="loading || fetchingUser"
+            :disabled="loading || fetchingUser"
           >
             <v-icon left>mdi-send</v-icon>
-            Submit Request
+            <span v-if="fetchingUser">Loading user...</span>
+            <span v-else>Submit Request</span>
           </v-btn>
         </div>
       </v-form>
@@ -77,7 +80,7 @@
         v-if="successMessage"
         type="success"
         class="mt-4"
-        border="left"
+        border="start"
         colored-border
       >
         {{ successMessage }}
@@ -86,7 +89,7 @@
         v-if="errorMessage"
         type="error"
         class="mt-4"
-        border="left"
+        border="start"
         colored-border
       >
         {{ errorMessage }}
@@ -96,9 +99,10 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import dayjs from 'dayjs'
-import { supabase } from '@/lib/supabase'
+import api from '@/plugins/axios'
+import { useAuth } from '@/composables/useAuth'
 
 // Form state
 const requestTitle = ref('')
@@ -107,9 +111,28 @@ const loading = ref(false)
 const successMessage = ref('')
 const errorMessage = ref('')
 
-// Date state only
+// Date state
 const selectedDate = ref(null)
 const minDate = dayjs().format('YYYY-MM-DD')
+
+// Auth
+const { user, token, getMe } = useAuth()
+const fetchingUser = ref(false)
+
+// Fetch user on mount if not loaded
+onMounted(async () => {
+  if (!user.value && token.value) {
+    fetchingUser.value = true
+    try {
+      await getMe()
+    } catch (err) {
+      console.error('Failed to fetch user:', err)
+      errorMessage.value = 'Unable to load user. Please refresh.'
+    } finally {
+      fetchingUser.value = false
+    }
+  }
+})
 
 // Computed date display
 const humanReadableDate = computed(() => {
@@ -133,34 +156,32 @@ async function submitRequest() {
     return
   }
 
+  if (!user.value) {
+    errorMessage.value = 'User not loaded. Please wait a moment.'
+    return
+  }
+
   loading.value = true
   successMessage.value = ''
   errorMessage.value = ''
 
   try {
-    const { data: { user }, error: userErr } = await supabase.auth.getUser()
-    if (userErr || !user) throw new Error('Not authenticated')
-
-    // Convert selected date to ISO string
-    const appointmentDateISO = dayjs(selectedDate.value).startOf('day').toISOString()
-
     const payload = {
       title: requestTitle.value,
       details: requestDetails.value,
-      appointment_datetime: appointmentDateISO,
+      appointment_datetime: dayjs(selectedDate.value).startOf('day').toISOString(),
       submitted_at: new Date().toISOString(),
-      user_id: user.id
+      user_id: user.value.user_id // backend user_id
     }
 
-    const { error } = await supabase.from('feature_requests').insert(payload)
-    if (error) throw error
+    await api.post('/service-requests', payload)
 
     successMessage.value = 'Request submitted successfully!'
     requestTitle.value = ''
     requestDetails.value = ''
     selectedDate.value = null
   } catch (err) {
-    errorMessage.value = err.message || 'Submission failed.'
+    errorMessage.value = err.response?.data?.message || err.message || 'Submission failed.'
   } finally {
     loading.value = false
   }

@@ -1,13 +1,41 @@
-// vite.config.js
+/*
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import vuetify from 'vite-plugin-vuetify'
 import path from 'path'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [
+    vue(),
+    vuetify({
+      autoImport: true,  // Automatically import Vuetify components
+    }),
+  ],
+
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, 'src'), // Ensures '@' resolves to 'src/'
-    }
-  }
+      '@': path.resolve(__dirname, 'src'),
+    },
+  },
+})
+*/
+// vite.config.js
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import vuetify from 'vite-plugin-vuetify'
+import path from 'path'
+
+export default defineConfig({
+  plugins: [
+    vue(),
+    vuetify({
+      autoImport: true,   // THIS enables <v-list-item-icon> auto-import
+    }),
+  ],
+
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+    },
+  },
 })

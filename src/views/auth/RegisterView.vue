@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { supabase } from '@/lib/supabase'
+import axios from "@/plugins/axios"   // 🔥 Laravel Axios instance
 import {
   courseRules,
   collegeIdRules,
@@ -27,7 +27,7 @@ const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const profilePicture = ref(null)
-const classification = ref('')   // 🔥 role selector
+const classification = ref('')   // Role (Admin / Student)
 const loading = ref(false)
 const snackbar = ref(false)
 const snackbarMessage = ref('')
@@ -64,57 +64,46 @@ async function onSubmit() {
   snackbar.value = false
 
   try {
-    // 1) Sign up the user with Supabase Auth
-    const { data: signData, error: signUpError } = await supabase.auth.signUp({
+    // 🔥 Prepare registration payload for Laravel
+    const payload = {
+      first_name: firstName.value,
+      last_name: lastName.value,
+      middle_initial: middleInitial.value,
+      college_id: collegeId.value,
+      course: course.value,
+      year_level: yearLevel.value,
       email: email.value,
       password: password.value,
-      options: {
-        data: {
-          first_name: firstName.value,
-          last_name: lastName.value,
-          middle_initial: middleInitial.value,
-          college_id: collegeId.value,
-          course: course.value,
-          year_level: yearLevel.value,
-          classification: classification.value,
-        }
-      }
-    })
-    if (signUpError) throw signUpError
+      password_confirmation: confirmPassword.value,
+      role: classification.value.toLowerCase(), // “Admin” → “admin”
+    }
 
-    const userId = signData.user.id
+    // 🔥 Send to Laravel API
+    const response = await axios.post('/register', payload)
 
-    // 2) Upsert profile and fetch classification in one go
-    const { data: profile, error: upsertError } = await supabase
-      .from('profiles')
-      .upsert({
-        id: userId,
-        email: email.value,
-        first_name: firstName.value,
-        last_name: lastName.value,
-        middle_initial: middleInitial.value,
-        college_id: collegeId.value,
-        course: course.value,
-        year_level: yearLevel.value,
-        classification: classification.value,
-      })
-      .select('classification')
-      .single()
-    if (upsertError) throw upsertError
+    console.log("📌 Laravel Register Response:", response.data)
 
-    // 3) Store role & redirect
-    localStorage.setItem('userRole', profile.classification)
+    // 🔥 Save token + role
+    localStorage.setItem("token", response.data.token)
+    localStorage.setItem("userRole", response.data.user.role)
 
     snackbarMessage.value = 'Registration successful! Redirecting…'
     snackbarColor.value = 'success'
     snackbar.value = true
 
     resetForm()
-    setTimeout(() => router.push('/'), 1500)
+
+    // 🔥 Redirect based on selected classification
+    setTimeout(() => {
+      if (response.data.user.role === "admin") router.push('/admin-dashboard')
+      else router.push('/student-dashboard')
+    }, 1200)
 
   } catch (err) {
-    console.error(err)
-    snackbarMessage.value = err.message || 'Something went wrong during sign up.'
+    console.error("❌ Registration Error:", err)
+
+    snackbarMessage.value =
+      err.response?.data?.message || "Something went wrong during sign up."
     snackbarColor.value = 'error'
     snackbar.value = true
   } finally {
@@ -122,6 +111,8 @@ async function onSubmit() {
   }
 }
 </script>
+
+
 
 <template>
   <v-responsive class="border rounded">
